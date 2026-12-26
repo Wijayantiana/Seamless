@@ -1,21 +1,35 @@
-import glob, random, copy
+import copy, random, re
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 NS = "http://www.w3.org/2000/svg"
 ET.register_namespace("", NS)
-T, N, S = 2000, 4, 350   # tile, grid, ukuran motif
+T, N, S = 2000, 3, 450   # tile, grid, ukuran motif
+
+folder = Path(__file__).parent
+files = list((folder / "motif").glob("*.svg"))
+print("Motif ditemukan:", len(files))
+if not files:
+    raise SystemExit("Folder motif kosong atau salah tempat")
+
+picks = (files * (N*N))[:N*N]
+random.shuffle(picks)
 root = ET.Element(f"{{{NS}}}svg", width=str(T), height=str(T), viewBox=f"0 0 {T} {T}")
 
-for i, f in enumerate(random.sample(glob.glob("motif/*.svg"), N*N)):
+for i, f in enumerate(picks):
     m = ET.parse(f).getroot()
+    if "viewBox" not in m.attrib:
+        w, h = (re.match(r"[\d.]+", m.get(k)).group() for k in ("width", "height"))
+        m.set("viewBox", f"0 0 {w} {h}")
     x = i % N * T/N + random.uniform(-70, 70)
     y = i // N * T/N + random.uniform(-70, 70)
-    for dx in (-T, 0, T):        # salinan di sisi seberang
-        for dy in (-T, 0, T):    # ini yang bikin seamless
+    for dx in (-T, 0, T):
+        for dy in (-T, 0, T):
             if -S < x+dx < T and -S < y+dy < T:
                 c = copy.deepcopy(m)
                 for k, v in dict(x=x+dx, y=y+dy, width=S, height=S).items():
                     c.set(k, str(v))
                 root.append(c)
 
-ET.ElementTree(root).write("pattern.svg")
+ET.ElementTree(root).write(folder / "pattern.svg")
+print("Berhasil! Buka pattern.svg")
